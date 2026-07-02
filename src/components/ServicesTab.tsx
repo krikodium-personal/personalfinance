@@ -4,15 +4,30 @@ import { MONTHS } from '../constants';
 import {
   formatStatusDate,
   getMonthServicesStatus,
+  getPreviousAmount,
   newId,
   parsePeriod,
   periodForYearMonth,
   periodFromDate,
   PROPERTY_TYPE_LABELS,
+  setServiceAmount,
   toggleStatusField,
 } from '../lib/servicesData';
 import type { PropertyType, RentalProperty, ServicesSnapshot, ThemePalette } from '../types';
-import { Icon, ServicesMonthBarChart, SkeletonCard } from './ui';
+import { fmt } from '../utils';
+import { Icon, PctBadge, ServicesMonthBarChart, SkeletonCard } from './ui';
+
+const parseAmountInput = (s: string) => parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+
+const formatAmountInput = (value: string) => {
+  const cleaned = value.replace(/[^\d,]/g, '');
+  const parts = cleaned.split(',');
+  const intRaw = parts[0] || '';
+  const decRaw = parts.slice(1).join('');
+  const intFormatted = intRaw ? Number(intRaw).toLocaleString('es-AR').replace(/,/g, '.') : '';
+  if (parts.length > 1) return `${intFormatted},${decRaw.slice(0, 2)}`;
+  return intFormatted;
+};
 
 interface ServicesTabProps {
   servicesData: ServicesSnapshot;
@@ -40,6 +55,7 @@ export function ServicesTab({
   const [newPropertyName, setNewPropertyName] = useState('');
   const [newPropertyType, setNewPropertyType] = useState<PropertyType>('casa');
   const [newServiceByProperty, setNewServiceByProperty] = useState<Record<string, { name: string; type: string }>>({});
+  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
 
   const persist = (updater: (prev: ServicesSnapshot) => ServicesSnapshot) => {
     setServicesData(prev => {
@@ -138,6 +154,20 @@ export function ServicesTab({
     persist(prev => toggleStatusField(prev, propertyId, serviceId, period, field));
   };
 
+  const amountDraftKey = (propertyId: string, serviceId: string) => `${propertyId}::${serviceId}::${period}`;
+
+  const handleAmountBlur = (propertyId: string, serviceId: string, rawValue: string) => {
+    const key = amountDraftKey(propertyId, serviceId);
+    const trimmed = rawValue.trim();
+    const amount = trimmed ? parseAmountInput(trimmed) : null;
+    persist(prev => setServiceAmount(prev, propertyId, serviceId, period, amount));
+    setAmountDrafts(prev => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
   const renderStatusRow = (property: RentalProperty, serviceId: string, serviceName: string, serviceType: string) => {
     const status =
       servicesData.statuses.find(
@@ -149,7 +179,23 @@ export function ServicesTab({
         period,
         tenantReceivedAt: null,
         servicePaidAt: null,
+        amount: null,
       };
+
+    const draftKey = amountDraftKey(property.id, serviceId);
+    const draftValue = amountDrafts[draftKey];
+    const amountInputValue =
+      draftValue !== undefined
+        ? draftValue
+        : status.amount != null
+          ? status.amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : '';
+
+    const previousAmount = getPreviousAmount(servicesData, property.id, serviceId, period);
+    const amountPct =
+      status.amount != null && previousAmount != null && previousAmount !== 0
+        ? ((status.amount - previousAmount) / previousAmount) * 100
+        : null;
 
     const rowStyle = {
       background: t.card,
@@ -198,6 +244,40 @@ export function ServicesTab({
             <div style={{ fontSize: 12, color: t.textSecondary, marginTop: 2 }}>{serviceType}</div>
           </div>
         </div>
+
+        <div style={{ marginTop: 10 }}>
+          <label style={{ fontSize: 11, color: t.textSecondary, display: 'block', marginBottom: 4, fontWeight: 500 }}>
+            MONTO A PAGAR
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="0,00"
+              value={amountInputValue}
+              onChange={event =>
+                setAmountDrafts(prev => ({ ...prev, [draftKey]: formatAmountInput(event.target.value) }))
+              }
+              onBlur={event => handleAmountBlur(property.id, serviceId, event.target.value)}
+              style={{
+                flex: 1,
+                fontSize: 14,
+                padding: '8px 10px',
+                border: `1px solid ${t.border}`,
+                borderRadius: 8,
+                background: t.inputBg,
+                color: t.text,
+              }}
+            />
+            {amountPct !== null && <PctBadge value={amountPct} small />}
+          </div>
+          {previousAmount != null && (
+            <div style={{ fontSize: 11, color: t.textSecondary, marginTop: 4 }}>
+              Mes anterior: {fmt(previousAmount, 'ARS')}
+            </div>
+          )}
+        </div>
+
         {checkboxRow(
           'tenantReceivedAt',
           'Cobré al inquilino',

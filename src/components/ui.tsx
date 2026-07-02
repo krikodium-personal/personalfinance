@@ -42,6 +42,26 @@ export function Spinner({ color }: { color: string }) {
   return <div style={{ width: 20, height: 20, border: `2px solid ${color}30`, borderTop: `2px solid ${color}`, borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />;
 }
 
+export function PctBadge({ value, small }: { value: number; small?: boolean }) {
+  const positive = value >= 0;
+  const color = positive ? '#16a34a' : '#dc2626';
+  const bg = positive ? '#dcfce7' : '#fee2e2';
+  const sign = positive ? '+' : '';
+  return (
+    <span style={{
+      display: 'inline-block',
+      background: bg,
+      color,
+      borderRadius: 6,
+      padding: small ? '1px 6px' : '2px 8px',
+      fontSize: small ? 11 : 12,
+      fontWeight: 600,
+    }}>
+      {sign}{value.toFixed(2)}%
+    </span>
+  );
+}
+
 export function Toast({ message, type }: { message: string; type: 'info' | 'error'; t?: ThemePalette }) {
   return <div style={{ position: 'absolute', top: 60, left: 16, right: 16, zIndex: 200, background: type === 'error' ? '#e05555' : '#1a1a1a', color: '#fff', padding: '12px 16px', borderRadius: 12, fontSize: 13, fontWeight: 500, boxShadow: '0 4px 20px rgba(0,0,0,0.3)', animation: 'fadeIn 0.2s ease' }}>{message}</div>;
 }

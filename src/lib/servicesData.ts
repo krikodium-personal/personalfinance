@@ -111,6 +111,7 @@ function normalizeStatus(raw: unknown): ServicePeriodStatus | null {
     period: item.period,
     tenantReceivedAt: typeof item.tenantReceivedAt === 'string' ? item.tenantReceivedAt : null,
     servicePaidAt: typeof item.servicePaidAt === 'string' ? item.servicePaidAt : null,
+    amount: typeof item.amount === 'number' ? item.amount : null,
   };
 }
 
@@ -150,8 +151,39 @@ export function getPeriodStatus(
       period,
       tenantReceivedAt: null,
       servicePaidAt: null,
+      amount: null,
     }
   );
+}
+
+/** Último monto cargado para este servicio en un período anterior al indicado. */
+export function getPreviousAmount(
+  snapshot: ServicesSnapshot,
+  propertyId: string,
+  serviceId: string,
+  period: string,
+): number | null {
+  const previous = snapshot.statuses
+    .filter(
+      item =>
+        item.propertyId === propertyId &&
+        item.serviceId === serviceId &&
+        item.period < period &&
+        typeof item.amount === 'number',
+    )
+    .sort((a, b) => (a.period < b.period ? 1 : -1));
+  return previous[0]?.amount ?? null;
+}
+
+export function setServiceAmount(
+  snapshot: ServicesSnapshot,
+  propertyId: string,
+  serviceId: string,
+  period: string,
+  amount: number | null,
+): ServicesSnapshot {
+  const current = getPeriodStatus(snapshot, propertyId, serviceId, period);
+  return upsertPeriodStatus(snapshot, { ...current, amount });
 }
 
 export function upsertPeriodStatus(

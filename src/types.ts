@@ -24,6 +24,7 @@ export interface ServicePeriodStatus {
   period: string;
   tenantReceivedAt: string | null;
   servicePaidAt: string | null;
+  amount: number | null;
 }
 
 export interface ServicesSnapshot {

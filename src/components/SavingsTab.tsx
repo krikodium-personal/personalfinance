@@ -2,32 +2,12 @@ import { useEffect, useState } from 'react';
 import type { SavingsFund, SavingsSnapshot, ThemePalette } from '../types';
 import { blueMid, fetchDolarHoyRates, type DollarRates } from '../lib/dolarRates';
 import { fmt } from '../utils';
-import { Icon, SkeletonCard, Spinner } from './ui';
+import { Icon, PctBadge, SkeletonCard, Spinner } from './ui';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
 const pct = (prev: number, curr: number): number =>
   prev === 0 ? 0 : ((curr - prev) / prev) * 100;
-
-function PctBadge({ value, small }: { value: number; small?: boolean }) {
-  const positive = value >= 0;
-  const color = positive ? '#16a34a' : '#dc2626';
-  const bg = positive ? '#dcfce7' : '#fee2e2';
-  const sign = positive ? '+' : '';
-  return (
-    <span style={{
-      display: 'inline-block',
-      background: bg,
-      color,
-      borderRadius: 6,
-      padding: small ? '1px 6px' : '2px 8px',
-      fontSize: small ? 11 : 12,
-      fontWeight: 600,
-    }}>
-      {sign}{value.toFixed(2)}%
-    </span>
-  );
-}
 
 export function SavingsTab({
   savingsData,
