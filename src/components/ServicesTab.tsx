@@ -56,6 +56,7 @@ export function ServicesTab({
   const [newPropertyType, setNewPropertyType] = useState<PropertyType>('casa');
   const [newServiceByProperty, setNewServiceByProperty] = useState<Record<string, { name: string; type: string }>>({});
   const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
+  const [editingAmountKeys, setEditingAmountKeys] = useState<Record<string, boolean>>({});
 
   const persist = (updater: (prev: ServicesSnapshot) => ServicesSnapshot) => {
     setServicesData(prev => {
@@ -156,12 +157,17 @@ export function ServicesTab({
 
   const amountDraftKey = (propertyId: string, serviceId: string) => `${propertyId}::${serviceId}::${period}`;
 
-  const handleAmountBlur = (propertyId: string, serviceId: string, rawValue: string) => {
+  const handleSaveAmount = (propertyId: string, serviceId: string, rawValue: string) => {
     const key = amountDraftKey(propertyId, serviceId);
     const trimmed = rawValue.trim();
     const amount = trimmed ? parseAmountInput(trimmed) : null;
     persist(prev => setServiceAmount(prev, propertyId, serviceId, period, amount));
     setAmountDrafts(prev => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setEditingAmountKeys(prev => {
       const next = { ...prev };
       delete next[key];
       return next;
@@ -236,47 +242,82 @@ export function ServicesTab({
       </label>
     );
 
+    const isEditing = Boolean(editingAmountKeys[draftKey]);
+
     return (
       <div key={serviceId} style={rowStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
           <div>
             <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{serviceName}</div>
             <div style={{ fontSize: 12, color: t.textSecondary, marginTop: 2 }}>{serviceType}</div>
           </div>
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          <label style={{ fontSize: 11, color: t.textSecondary, display: 'block', marginBottom: 4, fontWeight: 500 }}>
-            MONTO A PAGAR
-          </label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={amountInputValue}
-              onChange={event =>
-                setAmountDrafts(prev => ({ ...prev, [draftKey]: formatAmountInput(event.target.value) }))
-              }
-              onBlur={event => handleAmountBlur(property.id, serviceId, event.target.value)}
-              style={{
-                flex: 1,
-                fontSize: 14,
-                padding: '8px 10px',
-                border: `1px solid ${t.border}`,
-                borderRadius: 8,
-                background: t.inputBg,
-                color: t.text,
-              }}
-            />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 15, fontWeight: 700, color: t.text }}>
+                {status.amount != null ? fmt(status.amount, 'ARS') : '—'}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingAmountKeys(prev => ({ ...prev, [draftKey]: !prev[draftKey] }))
+                }
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 2, display: 'flex' }}
+                aria-label={`Editar monto de ${serviceName}`}
+              >
+                <Icon name="edit" size={15} color={t.textSecondary} />
+              </button>
+            </div>
             {amountPct !== null && <PctBadge value={amountPct} small />}
           </div>
-          {previousAmount != null && (
-            <div style={{ fontSize: 11, color: t.textSecondary, marginTop: 4 }}>
-              Mes anterior: {fmt(previousAmount, 'ARS')}
-            </div>
-          )}
         </div>
+
+        {isEditing && (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
+                autoFocus
+                value={amountInputValue}
+                onChange={event =>
+                  setAmountDrafts(prev => ({ ...prev, [draftKey]: formatAmountInput(event.target.value) }))
+                }
+                style={{
+                  flex: 1,
+                  fontSize: 14,
+                  padding: '8px 10px',
+                  border: `1px solid ${t.border}`,
+                  borderRadius: 8,
+                  background: t.inputBg,
+                  color: t.text,
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => handleSaveAmount(property.id, serviceId, amountInputValue)}
+                style={{
+                  border: 'none',
+                  background: accent,
+                  color: '#fff',
+                  borderRadius: 8,
+                  padding: '9px 14px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                Guardar
+              </button>
+            </div>
+            {previousAmount != null && (
+              <div style={{ fontSize: 11, color: t.textSecondary, marginTop: 6 }}>
+                Mes anterior: {fmt(previousAmount, 'ARS')}
+              </div>
+            )}
+          </div>
+        )}
 
         {checkboxRow(
           'tenantReceivedAt',
