@@ -111,9 +111,7 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
     return matchesView && matchesCategory;
   });
 
-  const categoriesInList = categories.filter(c =>
-    sortedAll.some(tx => tx.category === c.id),
-  );
+  const categoriesInList = categories;
 
   const displayItems: DisplayItem[] = [];
   const usedTxIds = new Set<string>();
