@@ -105,12 +105,15 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
     (a, b) =>
       new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime(),
   );
-  const sorted = sortedAll.filter(tx => {
-    const matchesView = listView === 'extraordinary' ? tx.extraordinary : !tx.extraordinary;
-    const matchesCategory = !categoryFilter || tx.category === categoryFilter;
-    return matchesView && matchesCategory;
-  });
+  const viewFiltered = sortedAll.filter(tx =>
+    listView === 'extraordinary' ? tx.extraordinary : !tx.extraordinary,
+  );
+  const sorted = viewFiltered.filter(tx => !categoryFilter || tx.category === categoryFilter);
 
+  const categoryCounts = viewFiltered.reduce<Record<string, number>>((acc, tx) => {
+    acc[tx.category] = (acc[tx.category] || 0) + 1;
+    return acc;
+  }, {});
   const categoriesInList = categories;
 
   const displayItems: DisplayItem[] = [];
@@ -429,7 +432,8 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
                       }}
                     >
                       <span>{c.icon}</span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{c.label}</span>
+                      <span style={{ fontSize: 12, color: t.textSecondary, flexShrink: 0 }}>({categoryCounts[c.id] || 0})</span>
                     </button>
                   ))}
                   <button
