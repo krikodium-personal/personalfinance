@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, MONTHS } from '../constants';
 import type { Category, ThemePalette, Transaction } from '../types';
 import { fmt, parseTxDate } from '../utils';
@@ -48,6 +48,7 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
   const [showCategoryFilter, setShowCategoryFilter] = useState(false);
   const [selectedDollarSale, setSelectedDollarSale] = useState<DisplayItem | null>(null);
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
+  const monthRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const [pendingDeleteLabel, setPendingDeleteLabel] = useState('');
   const filterYear = currentYear;
 
@@ -61,6 +62,16 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
     const month = String(filterMonth + 1).padStart(2, '0');
     onAddDateContextChange(`${filterYear}-${month}-01`);
   }, [currentMonth, currentYear, filterMonth, filterYear, onAddDateContextChange]);
+
+  const hasScrolledRef = useRef(false);
+  useEffect(() => {
+    monthRefs.current[filterMonth]?.scrollIntoView({
+      behavior: hasScrolledRef.current ? 'smooth' : 'auto',
+      inline: 'center',
+      block: 'nearest',
+    });
+    hasScrolledRef.current = true;
+  }, [filterMonth]);
 
   const filtered = transactions.filter(tx => {
     const d = parseTxDate(tx.date);
@@ -183,6 +194,7 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
             return (
               <button
                 key={m}
+                ref={el => { monthRefs.current[i] = el; }}
                 onClick={() => setFilterMonth(i)}
                 style={{
                   flexShrink: 0,
