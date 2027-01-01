@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SavingsFund, SavingsSnapshot, ThemePalette } from '../types';
 import { blueMid, fetchDolarHoyRates, type DollarRates } from '../lib/dolarRates';
+import { useLocalStorageState } from '../hooks/useLocalStorageState';
 import { fmt } from '../utils';
 import { Icon, PctBadge, SkeletonCard, Spinner } from './ui';
 
@@ -8,6 +9,22 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const pct = (prev: number, curr: number): number =>
   prev === 0 ? 0 : ((curr - prev) / prev) * 100;
+
+type RateCriterion = 'official' | 'blue' | 'blue_mid';
+
+const CRITERIA: { id: RateCriterion; label: string }[] = [
+  { id: 'official', label: 'Dólar oficial' },
+  { id: 'blue', label: 'Dólar blue' },
+  { id: 'blue_mid', label: 'Blue intermedio' },
+];
+
+/** Tipo de cambio por criterio: dólares → pesos usa compra; pesos → dólares usa venta; el intermedio usa el promedio en ambos sentidos. */
+const conversionRates = (rates: DollarRates, criterion: RateCriterion) => {
+  if (criterion === 'official') return { usdToArs: rates.official.compra, arsToUsd: rates.official.venta, usdToArsLabel: 'compra', arsToUsdLabel: 'venta' };
+  if (criterion === 'blue') return { usdToArs: rates.blue.compra, arsToUsd: rates.blue.venta, usdToArsLabel: 'compra', arsToUsdLabel: 'venta' };
+  const mid = blueMid(rates.blue);
+  return { usdToArs: mid, arsToUsd: mid, usdToArsLabel: 'intermedio', arsToUsdLabel: 'intermedio' };
+};
 
 export function SavingsTab({
   savingsData,
@@ -42,6 +59,8 @@ export function SavingsTab({
   const previewPct = updatingFund && updatingFund.entries.length > 0
     ? pct(updatingFund.entries[updatingFund.entries.length - 1].amount, parseAmount(newAmount))
     : null;
+
+  const [criterion, setCriterion] = useLocalStorageState<RateCriterion>('savings-rate-criterion', 'blue_mid');
 
   // Cotizaciones
   const [rates, setRates] = useState<DollarRates | null>(null);
@@ -189,16 +208,6 @@ export function SavingsTab({
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.8, opacity: 0.75, marginBottom: 4 }}>TOTAL ARS</div>
               <div style={{ fontSize: 18, fontWeight: 700 }}>{fmt(totalARS, 'ARS')}</div>
-              {rates && (
-                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <div style={{ fontSize: 11, opacity: 0.85 }}>
-                    = {fmt(totalARS / rates.official.venta, 'USD')} <span style={{ opacity: 0.7 }}>of. venta</span>
-                  </div>
-                  <div style={{ fontSize: 11, opacity: 0.85 }}>
-                    = {fmt(totalARS / blueMid(rates.blue), 'USD')} <span style={{ opacity: 0.7 }}>blue int.</span>
-                  </div>
-                </div>
-              )}
             </div>
 
             <div style={{ width: 1, background: 'rgba(255,255,255,0.25)', alignSelf: 'stretch' }} />
@@ -207,52 +216,45 @@ export function SavingsTab({
             <div style={{ flex: 1, textAlign: 'right' }}>
               <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.8, opacity: 0.75, marginBottom: 4 }}>TOTAL USD</div>
               <div style={{ fontSize: 18, fontWeight: 700 }}>{fmt(totalUSD, 'USD')}</div>
-              {rates && (
-                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end' }}>
-                  <div style={{ fontSize: 11, opacity: 0.85 }}>
-                    = {fmt(totalUSD * rates.official.compra, 'ARS')} <span style={{ opacity: 0.7 }}>of. compra</span>
-                  </div>
-                  <div style={{ fontSize: 11, opacity: 0.85 }}>
-                    = {fmt(totalUSD * blueMid(rates.blue), 'ARS')} <span style={{ opacity: 0.7 }}>blue int.</span>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
-          {/* Totales combinados */}
-          {rates && (totalARS > 0 || totalUSD > 0) && (
-            <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.2)' }}>
-              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.8, opacity: 0.6, marginBottom: 6, textTransform: 'uppercase' }}>
-                Total combinado
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 10, opacity: 0.65, marginBottom: 2 }}>En pesos</div>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>
-                    {fmt(totalARS + totalUSD * blueMid(rates.blue), 'ARS')}
-                  </div>
-                  <div style={{ fontSize: 10, opacity: 0.65, marginTop: 1 }}>blue int.</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, marginTop: 3 }}>
-                    {fmt(totalARS + totalUSD * rates.official.compra, 'ARS')}
-                  </div>
-                  <div style={{ fontSize: 10, opacity: 0.65, marginTop: 1 }}>of. compra</div>
+          {/* Totales convertidos según criterio */}
+          {rates && (() => {
+            const c = conversionRates(rates, criterion);
+            return (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.2)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                  <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.8, opacity: 0.7, textTransform: 'uppercase' }}>
+                    Total combinado
+                  </span>
+                  <select
+                    value={criterion}
+                    onChange={e => setCriterion(e.target.value as RateCriterion)}
+                    aria-label="Criterio de conversión"
+                    style={{ fontSize: 16, fontWeight: 600, color: '#fff', background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: 8, padding: '4px 8px', cursor: 'pointer' }}
+                  >
+                    {CRITERIA.map(o => (
+                      <option key={o.id} value={o.id} style={{ color: '#000' }}>{o.label}</option>
+                    ))}
+                  </select>
                 </div>
-                <div style={{ width: 1, background: 'rgba(255,255,255,0.2)', alignSelf: 'stretch' }} />
-                <div style={{ flex: 1, textAlign: 'right' }}>
-                  <div style={{ fontSize: 10, opacity: 0.65, marginBottom: 2 }}>En dólares</div>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>
-                    {fmt(totalUSD + totalARS / blueMid(rates.blue), 'USD')}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 10, opacity: 0.65, marginBottom: 2 }}>Todo en pesos</div>
+                    <div style={{ fontSize: 16, fontWeight: 700 }}>{fmt(totalARS + totalUSD * c.usdToArs, 'ARS')}</div>
+                    <div style={{ fontSize: 10, opacity: 0.65, marginTop: 1 }}>USD a {fmt(c.usdToArs, 'ARS')} ({c.usdToArsLabel})</div>
                   </div>
-                  <div style={{ fontSize: 10, opacity: 0.65, marginTop: 1 }}>blue int.</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, marginTop: 3 }}>
-                    {fmt(totalUSD + totalARS / rates.official.venta, 'USD')}
+                  <div style={{ width: 1, background: 'rgba(255,255,255,0.2)', alignSelf: 'stretch' }} />
+                  <div style={{ flex: 1, textAlign: 'right' }}>
+                    <div style={{ fontSize: 10, opacity: 0.65, marginBottom: 2 }}>Todo en dólares</div>
+                    <div style={{ fontSize: 16, fontWeight: 700 }}>{fmt(totalUSD + totalARS / c.arsToUsd, 'USD')}</div>
+                    <div style={{ fontSize: 10, opacity: 0.65, marginTop: 1 }}>ARS a {fmt(c.arsToUsd, 'ARS')} ({c.arsToUsdLabel})</div>
                   </div>
-                  <div style={{ fontSize: 10, opacity: 0.65, marginTop: 1 }}>of. venta</div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Estado cotizaciones */}
           <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', gap: 6 }}>

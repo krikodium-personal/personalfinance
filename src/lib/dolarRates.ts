@@ -28,7 +28,40 @@ function extractRate(html: string, slug: 'cotizaciondolarblue' | 'cotizaciondola
   };
 }
 
+async function fetchDolarApiRates(): Promise<DollarRates> {
+  const [blueRes, officialRes] = await Promise.all([
+    fetch('https://dolarapi.com/v1/dolares/blue'),
+    fetch('https://dolarapi.com/v1/dolares/oficial'),
+  ]);
+  if (!blueRes.ok || !officialRes.ok) {
+    throw new Error('No se pudieron cargar cotizaciones desde dolarapi.com.');
+  }
+  const blue = await blueRes.json();
+  const official = await officialRes.json();
+  const valid = [blue?.compra, blue?.venta, official?.compra, official?.venta].every(
+    n => typeof n === 'number' && n > 0,
+  );
+  if (!valid) throw new Error('Respuesta inválida de dolarapi.com.');
+  return {
+    blue: { compra: blue.compra, venta: blue.venta },
+    official: { compra: official.compra, venta: official.venta },
+    updatedAt: official.fechaActualizacion || blue.fechaActualizacion || 'Sin dato',
+  };
+}
+
+/**
+ * Cotizaciones blue y oficial. dolarhoy.com no envía headers CORS, así que desde el
+ * navegador el fetch falla: se usa dolarapi.com (con CORS) y dolarhoy queda de respaldo.
+ */
 export async function fetchDolarHoyRates(): Promise<DollarRates> {
+  try {
+    return await fetchDolarApiRates();
+  } catch {
+    return fetchDolarHoyScrape();
+  }
+}
+
+async function fetchDolarHoyScrape(): Promise<DollarRates> {
   const response = await fetch('https://dolarhoy.com/', {
     headers: { Accept: 'text/html' },
   });
