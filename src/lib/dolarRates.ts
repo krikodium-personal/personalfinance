@@ -7,6 +7,8 @@ export interface DollarRates {
   blue: DollarRate;
   official: DollarRate;
   updatedAt: string;
+  /** De dónde salieron las cotizaciones. */
+  source: 'dolarapi.com' | 'dolarhoy.com';
 }
 
 const parseMoney = (raw: string) => Number(raw.replace(/\./g, '').replace(',', '.'));
@@ -46,6 +48,7 @@ async function fetchDolarApiRates(): Promise<DollarRates> {
     blue: { compra: blue.compra, venta: blue.venta },
     official: { compra: official.compra, venta: official.venta },
     updatedAt: official.fechaActualizacion || blue.fechaActualizacion || 'Sin dato',
+    source: 'dolarapi.com',
   };
 }
 
@@ -83,6 +86,7 @@ async function fetchDolarHoyScrape(): Promise<DollarRates> {
     blue,
     official,
     updatedAt: updatedMatch?.[1]?.trim() || 'Sin dato',
+    source: 'dolarhoy.com',
   };
 }
 

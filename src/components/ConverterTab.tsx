@@ -29,6 +29,14 @@ const formatAmountInput = (value: string) => {
   return intFormatted;
 };
 
+/** dolarapi entrega ISO UTC; dolarhoy, un texto ya legible. */
+const formatUpdatedAt = (raw: string): string => {
+  const d = new Date(raw);
+  return /^\d{4}-\d{2}-\d{2}T/.test(raw) && !isNaN(d.getTime())
+    ? d.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
+    : raw;
+};
+
 export function ConverterTab({ t, accent, radius }: ConverterTabProps) {
   const [direction, setDirection] = useState<Direction>('ars_to_usd');
   const [amount, setAmount] = useState('');
@@ -157,8 +165,8 @@ export function ConverterTab({ t, accent, radius }: ConverterTabProps) {
         </div>
 
         <div style={{ fontSize: 11, color: t.textSecondary }}>
-          Cotizaciones fuente: <a href="https://dolarhoy.com/" target="_blank" rel="noreferrer" style={{ color: accent }}>dolarhoy.com</a>
-          {rates ? ` · Actualizado: ${rates.updatedAt}` : ''}
+          Cotizaciones fuente: <a href={`https://${rates?.source ?? 'dolarapi.com'}/`} target="_blank" rel="noreferrer" style={{ color: accent }}>{rates?.source ?? 'dolarapi.com'}</a>
+          {rates ? ` · Actualizado: ${formatUpdatedAt(rates.updatedAt)}` : ''}
         </div>
       </div>
 

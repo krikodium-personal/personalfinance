@@ -482,7 +482,7 @@ export function AddModal({
                   <div style={{ fontSize: 20, fontWeight: 700, color: t.text }}>{fmt(arsFromSale, 'ARS')}</div>
                   <div style={{ fontSize: 11, color: t.textSecondary, marginTop: 6 }}>
                     Tipo usado: {fmt(selectedDollarRate, 'ARS')} por USD
-                    {dollarRateSource === 'dolarhoy_mid' ? ' · Fuente: dolarhoy.com' : ''}
+                    {dollarRateSource === 'dolarhoy_mid' ? ` · Fuente: ${rates?.source ?? 'dolarapi.com'}` : ''}
                   </div>
                 </div>
               )}
