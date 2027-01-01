@@ -237,3 +237,51 @@ export function BarChart({
     </div>
   );
 }
+
+/** Selector ‹ año ›. Al retroceder el mes pasa a diciembre y al avanzar a enero, para recorrer los meses en orden. */
+export function YearNav({
+  years,
+  year,
+  onChange,
+  t,
+}: {
+  years: number[];
+  year: number;
+  onChange: (next: { year: number; month: number }) => void;
+  t: ThemePalette;
+}) {
+  const sorted = [...years].sort((a, b) => a - b);
+  const index = sorted.indexOf(year);
+  const prev = index > 0 ? sorted[index - 1] : null;
+  const next = index >= 0 && index < sorted.length - 1 ? sorted[index + 1] : null;
+  const arrow = (enabled: boolean) => ({
+    border: 'none',
+    background: 'transparent',
+    cursor: enabled ? 'pointer' : 'default',
+    fontSize: 20,
+    lineHeight: 1,
+    padding: '2px 10px',
+    color: enabled ? t.textSecondary : t.border,
+  });
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+      <button
+        onClick={() => prev !== null && onChange({ year: prev, month: 11 })}
+        disabled={prev === null}
+        aria-label="Año anterior"
+        style={arrow(prev !== null)}
+      >
+        ‹
+      </button>
+      <span style={{ fontSize: 14, fontWeight: 700, color: t.text, minWidth: 48, textAlign: 'center' }}>{year}</span>
+      <button
+        onClick={() => next !== null && onChange({ year: next, month: 0 })}
+        disabled={next === null}
+        aria-label="Año siguiente"
+        style={arrow(next !== null)}
+      >
+        ›
+      </button>
+    </div>
+  );
+}

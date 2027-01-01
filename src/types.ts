@@ -2,6 +2,12 @@ export type TxType = 'expense' | 'income';
 export type Currency = 'ARS' | 'USD';
 export type TabId = 'home' | 'summary' | 'budget' | 'services' | 'savings' | 'converter';
 
+/** Mes/año que se está mirando; se comparte entre Inicio y Resumen. month: 0-11. */
+export interface ViewPeriod {
+  month: number;
+  year: number;
+}
+
 export type PropertyType = 'casa' | 'depto';
 
 export interface RentalService {

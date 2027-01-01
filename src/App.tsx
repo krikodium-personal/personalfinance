@@ -19,7 +19,7 @@ import { useLocalStorageState } from './hooks/useLocalStorageState';
 import { usePullToRefresh } from './hooks/usePullToRefresh';
 import { normalizeServicesSnapshot, EMPTY_SERVICES_SNAPSHOT } from './lib/servicesData';
 import { supabase } from './lib/supabase';
-import type { Category, Currency, SavingsSnapshot, ServicesSnapshot, TabId, Transaction, Tweaks } from './types';
+import type { Category, Currency, SavingsSnapshot, ServicesSnapshot, TabId, Transaction, Tweaks, ViewPeriod } from './types';
 
 const EMPTY_SAVINGS_SNAPSHOT: SavingsSnapshot = { funds: [] };
 
@@ -107,6 +107,10 @@ export default function App() {
   const [toast, setToast] = useState<{ message: string; type: 'info' | 'error' } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [addDefaultDate, setAddDefaultDate] = useState<string | null>(null);
+  const [period, setPeriod] = useState<ViewPeriod>(() => {
+    const d = new Date();
+    return { month: d.getMonth(), year: d.getFullYear() };
+  });
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [showTweaks, setShowTweaks] = useState(false);
   const CATEGORY_MIGRATION_KEY = 'finanzas_categories_migration_v2_applied';
@@ -621,9 +625,11 @@ export default function App() {
               onDelete={deleteTransaction}
               onEdit={tx => setEditingTransaction(tx)}
               onAddDateContextChange={setAddDefaultDate}
+              period={period}
+              onPeriodChange={setPeriod}
             />
           )}
-          {tab === 'summary' && <SummaryTab transactions={transactions} categories={categories} t={t} accent={accent} radius={radius} />}
+          {tab === 'summary' && <SummaryTab transactions={transactions} categories={categories} t={t} accent={accent} radius={radius} period={period} onPeriodChange={setPeriod} />}
           {tab === 'budget' && (
             <BudgetTab
               transactions={transactions}

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CATEGORIES, MONTHS } from '../constants';
-import type { Category, Currency, ThemePalette, Transaction } from '../types';
+import type { Category, Currency, ThemePalette, Transaction, ViewPeriod } from '../types';
 import { fmt, parseTxDate } from '../utils';
-import { BarChart, DonutChart, Icon } from './ui';
+import { BarChart, DonutChart, Icon, YearNav } from './ui';
 
 interface SummaryTabProps {
   transactions: Transaction[];
@@ -10,6 +10,8 @@ interface SummaryTabProps {
   t: ThemePalette;
   accent: string;
   radius: number;
+  period: ViewPeriod;
+  onPeriodChange: (next: ViewPeriod) => void;
 }
 
 type DistItem = {
@@ -30,12 +32,12 @@ type AnnualCategoryItem = {
   expenseUsd: number;
 };
 
-export function SummaryTab({ transactions, categories, t, accent, radius }: SummaryTabProps) {
+export function SummaryTab({ transactions, categories, t, accent, radius, period, onPeriodChange }: SummaryTabProps) {
   const now = new Date();
   const currentYear = now.getFullYear();
   const [periodView, setPeriodView] = useState<'monthly' | 'annual'>('monthly');
   const monthlyData = Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(currentYear, i, 1);
+    const d = new Date(period.year, i, 1);
     const txs = transactions.filter(tx => {
       const td = parseTxDate(tx.date);
       return td.getMonth() === d.getMonth() && td.getFullYear() === d.getFullYear() && tx.currency !== 'USD';
@@ -48,7 +50,8 @@ export function SummaryTab({ transactions, categories, t, accent, radius }: Summ
       year: d.getFullYear(),
     };
   });
-  const [selectedMonthIndex, setSelectedMonthIndex] = useState(now.getMonth());
+  const selectedMonthIndex = period.month;
+  const setSelectedMonthIndex = (month: number) => onPeriodChange({ year: period.year, month });
   const [expandedCategoryKeys, setExpandedCategoryKeys] = useState<Record<string, boolean>>({});
   const [distView, setDistView] = useState<'ordinary' | 'extraordinary'>('ordinary');
   const selectedMonthData = monthlyData[selectedMonthIndex] || monthlyData[monthlyData.length - 1];
@@ -58,14 +61,7 @@ export function SummaryTab({ transactions, categories, t, accent, radius }: Summ
     yearSet.add(currentYear);
     return Array.from(yearSet).sort((a, b) => b - a);
   }, [currentYear, transactions]);
-  const [selectedYear, setSelectedYear] = useState(currentYear);
-  const effectiveAnnualYear = availableYears.includes(selectedYear) ? selectedYear : availableYears[0];
-
-  useEffect(() => {
-    if (!availableYears.includes(selectedYear)) {
-      setSelectedYear(availableYears[0]);
-    }
-  }, [availableYears, selectedYear]);
+  const effectiveAnnualYear = period.year;
 
   const annualExpenseTotal = useMemo(() => {
     return transactions
@@ -272,7 +268,7 @@ export function SummaryTab({ transactions, categories, t, accent, radius }: Summ
     <div style={{ padding: '16px 16px 0' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
-          {periodView === 'monthly' ? `GASTOS ARS — ${currentYear}` : `GASTOS ARS — RESUMEN ANUAL ${effectiveAnnualYear}`}
+          {periodView === 'monthly' ? `GASTOS ARS — ${period.year}` : `GASTOS ARS — RESUMEN ANUAL ${effectiveAnnualYear}`}
         </div>
         <div style={{ display: 'flex', background: t.inputBg, borderRadius: 999, padding: 3 }}>
           <button
@@ -307,14 +303,19 @@ export function SummaryTab({ transactions, categories, t, accent, radius }: Summ
       </div>
       <div style={{ background: t.card, borderRadius: radius, padding: 20, marginBottom: 16 }}>
         {periodView === 'monthly' ? (
-          <BarChart monthlyData={monthlyData} accent={accent} selectedIndex={selectedMonthIndex} onSelect={setSelectedMonthIndex} />
+          <>
+            <div style={{ marginBottom: 12 }}>
+              <YearNav years={availableYears} year={period.year} onChange={onPeriodChange} t={t} />
+            </div>
+            <BarChart monthlyData={monthlyData} accent={accent} selectedIndex={selectedMonthIndex} onSelect={setSelectedMonthIndex} />
+          </>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
               {availableYears.map(year => (
                 <button
                   key={year}
-                  onClick={() => setSelectedYear(year)}
+                  onClick={() => onPeriodChange({ year, month: period.month })}
                   style={{
                     border: `1px solid ${year === effectiveAnnualYear ? accent : t.border}`,
                     borderRadius: 999,

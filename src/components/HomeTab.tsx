@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, MONTHS } from '../constants';
-import type { Category, ThemePalette, Transaction } from '../types';
+import type { Category, ThemePalette, Transaction, ViewPeriod } from '../types';
 import { fmt, parseTxDate } from '../utils';
 import { APP_COMMIT } from '../version';
-import { Icon, Spinner } from './ui';
+import { Icon, Spinner, YearNav } from './ui';
 
 interface HomeTabProps {
   transactions: Transaction[];
@@ -15,6 +15,8 @@ interface HomeTabProps {
   onDelete: (id: string | string[]) => void;
   onEdit: (tx: Transaction) => void;
   onAddDateContextChange?: (date: string | null) => void;
+  period: ViewPeriod;
+  onPeriodChange: (next: ViewPeriod) => void;
 }
 
 const fallbackCategory: Category = { id: 'other', label: 'Otras', icon: '📦', color: '#a0a0a0', subcategories: [] };
@@ -37,12 +39,13 @@ const extractSaleVendor = (tx: Transaction): string | null => {
   return null;
 };
 
-export function HomeTab({ transactions, categories, loading, t, accent, radius, onDelete, onEdit, onAddDateContextChange }: HomeTabProps) {
+export function HomeTab({ transactions, categories, loading, t, accent, radius, onDelete, onEdit, onAddDateContextChange, period, onPeriodChange }: HomeTabProps) {
   const now = new Date();
   const currentMonth = now.getMonth();
   const currentYear = now.getFullYear();
-  const [filterMonth, setFilterMonth] = useState(now.getMonth());
-  const [filterYear, setFilterYear] = useState(now.getFullYear());
+  const filterMonth = period.month;
+  const filterYear = period.year;
+  const setFilterMonth = (month: number) => onPeriodChange({ year: filterYear, month });
   const [balanceView, setBalanceView] = useState<'monthly' | 'annual'>('monthly');
   const [listView, setListView] = useState<'standard' | 'extraordinary'>('standard');
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
@@ -57,9 +60,6 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
     transactions.forEach(tx => years.add(parseTxDate(tx.date).getFullYear()));
     return Array.from(years).sort((a, b) => a - b);
   })();
-  const yearIndex = availableYears.indexOf(filterYear);
-  const prevYear = yearIndex > 0 ? availableYears[yearIndex - 1] : null;
-  const nextYear = yearIndex >= 0 && yearIndex < availableYears.length - 1 ? availableYears[yearIndex + 1] : null;
 
   useEffect(() => {
     if (!onAddDateContextChange) return;
@@ -127,7 +127,7 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
 
   const hasExtraordinary = ext.arsIncome + ext.arsExpense + ext.usdIncome + ext.usdExpense > 0;
 
-  const balanceLabel = balanceView === 'monthly' ? 'SALDO ACUMULADO' : `SALDO ACUMULADO ${filterYear}`;
+  const balanceLabel = balanceView === 'monthly' ? 'BALANCE DEL MES' : `BALANCE ANUAL ${filterYear}`;
 
   const sortedAll = [...filtered].sort(
     (a, b) =>
@@ -203,24 +203,8 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
 
   return (
     <div style={{ padding: '0 16px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 12 }}>
-        <button
-          onClick={() => { if (prevYear === null) return; setFilterYear(prevYear); setFilterMonth(11); }}
-          disabled={prevYear === null}
-          aria-label="Año anterior"
-          style={{ border: 'none', background: 'transparent', cursor: prevYear === null ? 'default' : 'pointer', fontSize: 20, lineHeight: 1, padding: '2px 10px', color: prevYear === null ? t.border : t.textSecondary }}
-        >
-          ‹
-        </button>
-        <span style={{ fontSize: 14, fontWeight: 700, color: t.text, minWidth: 48, textAlign: 'center' }}>{filterYear}</span>
-        <button
-          onClick={() => { if (nextYear === null) return; setFilterYear(nextYear); setFilterMonth(0); }}
-          disabled={nextYear === null}
-          aria-label="Año siguiente"
-          style={{ border: 'none', background: 'transparent', cursor: nextYear === null ? 'default' : 'pointer', fontSize: 20, lineHeight: 1, padding: '2px 10px', color: nextYear === null ? t.border : t.textSecondary }}
-        >
-          ›
-        </button>
+      <div style={{ paddingTop: 12 }}>
+        <YearNav years={availableYears} year={filterYear} onChange={onPeriodChange} t={t} />
       </div>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0 16px' }}>
         {MONTHS.map((m, i) => (
@@ -320,11 +304,11 @@ export function HomeTab({ transactions, categories, loading, t, accent, radius, 
           </div>
           <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.2)', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, opacity: 0.8 }}>
-              <span>{balanceView === 'monthly' ? 'Saldo anterior al mes' : `Saldo anterior a ${filterYear}`}</span>
+              <span>{balanceView === 'monthly' ? 'Saldo anterior' : `Saldo ${filterYear - 1}`}</span>
               <span style={{ whiteSpace: 'nowrap' }}>{fmt(carryArs, 'ARS')} · {fmt(carryUsd, 'USD')}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700 }}>
-              <span>{balanceView === 'monthly' ? 'Neto del mes' : `Neto de ${filterYear}`}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, opacity: 0.8 }}>
+              <span>{balanceView === 'monthly' ? 'Ingresos − gastos' : `Ingresos − gastos`}</span>
               <span style={{ whiteSpace: 'nowrap' }}>{fmt(arsNet, 'ARS')} · {fmt(usdNet, 'USD')}</span>
             </div>
           </div>
